@@ -9,7 +9,7 @@ import "leaflet/dist/leaflet.css";
 
 // Fix for default Leaflet icon images in Next.js/Webpack
 if (typeof window !== "undefined") {
-  delete (L.Icon.Default.prototype as any)._getIconUrl;
+  delete (L.Icon.Default.prototype as L.Icon.Default & { _getIconUrl?: () => string })._getIconUrl;
   L.Icon.Default.mergeOptions({
     iconUrl: "https://unpkg.com/leaflet@1.7.1/dist/images/marker-icon.png",
     iconRetinaUrl: "https://unpkg.com/leaflet@1.7.1/dist/images/marker-icon-2x.png",
@@ -64,14 +64,16 @@ interface MapSectionProps {
 }
 
 export default function MapSection({ pharmacies, userCoords }: MapSectionProps) {
+  // Old local caches may still contain demo entries. Never turn them into map actions.
+  const mappedPharmacies = pharmacies.filter((pharmacy) => pharmacy.source !== "mock");
   // Center on user coords if available, otherwise first pharmacy
   const defaultCenter: L.LatLngExpression = userCoords
     ? [userCoords.lat, userCoords.lng]
-    : pharmacies.length > 0
-      ? [pharmacies[0].latitude, pharmacies[0].longitude]
+    : mappedPharmacies.length > 0
+      ? [mappedPharmacies[0].latitude, mappedPharmacies[0].longitude]
       : [38.4192, 27.1287]; // Default to Izmir
 
-  const displayPharmacies = pharmacies.slice(0, 3);
+  const displayPharmacies = mappedPharmacies.slice(0, 3);
 
   return (
     <div className="w-full h-[250px] rounded-3xl overflow-hidden border border-neutral-850 bg-neutral-950 relative z-10 shadow-lg">
@@ -127,7 +129,7 @@ export default function MapSection({ pharmacies, userCoords }: MapSectionProps) 
           </Marker>
         ))}
 
-        <MapResizer userCoords={userCoords} pharmacies={pharmacies} />
+        <MapResizer userCoords={userCoords} pharmacies={mappedPharmacies} />
       </MapContainer>
     </div>
   );

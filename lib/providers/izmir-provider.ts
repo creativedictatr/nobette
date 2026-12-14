@@ -1,6 +1,7 @@
 import { Pharmacy } from "@/types/pharmacy";
 import { PharmacyProvider, PharmacyProviderInput } from "../pharmacy-provider";
 import { z } from "zod";
+import { providedTimestamp } from "@/lib/pharmacy-normalizer";
 
 const IzmirPharmacySchema = z.object({
   Adi: z.string(),
@@ -68,10 +69,11 @@ export class IzmirProvider implements PharmacyProvider {
           latitude: typeof item.Enlem === "number" ? item.Enlem : parseFloat(String(item.Enlem)),
           longitude: typeof item.Boylam === "number" ? item.Boylam : parseFloat(String(item.Boylam)),
           confidence_score: 99,
-          updated_at: new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }),
+          updated_at: providedTimestamp(item.source_updated_at),
           source: this.name,
           source_label: "İzmir Büyükşehir Belediyesi",
-          source_updated_at: new Date().toISOString(),
+          source_updated_at: providedTimestamp(item.source_updated_at),
+          retrieved_at: new Date().toISOString(),
           is_live: true
         };
       });

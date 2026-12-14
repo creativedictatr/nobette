@@ -3,54 +3,26 @@
 import { useState, useRef } from "react";
 import { Pharmacy } from "@/types/pharmacy";
 import { formatDistance } from "@/lib/distance";
-import { getPhoneUrl, getWhatsappUrl, normalizePhone } from "@/lib/phone";
+import { getPhoneUrl, normalizePhone } from "@/lib/phone";
 import { Phone, MessageCircle, MapPin, AlertTriangle, Navigation, Clock, Share2 } from "lucide-react";
 import MapChoiceSheet from "@/components/MapChoiceSheet";
 import ReportDialog from "@/components/ReportDialog";
 import ShareCard from "@/components/ShareCard";
 import { toBlob } from "html-to-image";
+import { pharmacyDisplay } from "@/lib/pharmacy-display";
 
 interface PharmacyCardProps {
   pharmacy: Pharmacy;
   index: number; // 0, 1, 2 for display priority
   elderMode?: boolean;
+  isCached?: boolean;
 }
 
-export default function PharmacyCard({ pharmacy, index, elderMode = false }: PharmacyCardProps) {
+export default function PharmacyCard({ pharmacy, index, elderMode = false, isCached = false }: PharmacyCardProps) {
   const [isMapOpen, setIsMapOpen] = useState(false);
   const [isReportOpen, setIsReportOpen] = useState(false);
 
-  // Calculate current duty time countdown (weekdays: 18:00-08:00, Sat: 13:00-08:00, Sun: 24h)
-  const getDutyTimeStatus = () => {
-    const now = new Date();
-    const day = now.getDay(); // 0: Sunday, 6: Sat
-    const hour = now.getHours();
-
-    let isDuty = false;
-    let statusText = "";
-
-    if (day === 0) {
-      isDuty = true;
-      statusText = "🟢 NÖBETÇİ (PAZAR HİZMETİ)";
-    } else if (day === 6) {
-      if (hour >= 13 || hour < 8) {
-        isDuty = true;
-        statusText = "🟢 NÖBETÇİ (CUMARTESİ HİZMETİ)";
-      } else {
-        statusText = `⏰ NÖBET BAŞLANGICI: ${13 - hour} SAAT SONRA`;
-      }
-    } else {
-      if (hour >= 18 || hour < 8) {
-        isDuty = true;
-        statusText = "🟢 NÖBETÇİ (HAFTA İÇİ HİZMETİ)";
-      } else {
-        statusText = `⏰ NÖBET BAŞLANGICI: ${18 - hour} SAAT SONRA`;
-      }
-    }
-    return { isDuty, statusText };
-  };
-
-  const { isDuty, statusText } = getDutyTimeStatus();
+  const { isDemo, hasDistance, statusLabel, sourceLabel, warning } = pharmacyDisplay(pharmacy, isCached);
 
   // Dynamic WhatsApp text generator for prefilled stock query
   const getCustomWhatsappUrl = () => {
@@ -65,9 +37,9 @@ export default function PharmacyCard({ pharmacy, index, elderMode = false }: Pha
 
   // Generate PNG visual card and share via Web Share API
   const handleShare = async () => {
-    if (!cardRef.current) return;
+    if (isDemo || !cardRef.current) return;
     
-    const shareText = `🏥 ${pharmacy.name}\n📍 Adres: ${pharmacy.address}\n📞 Telefon: ${pharmacy.phone}\n🗺️ Yol Tarifi Al: https://www.google.com/maps/dir/?api=1&destination=${pharmacy.latitude},${pharmacy.longitude}`;
+    const shareText = `Kaynak: ${sourceLabel}\nDurum: ${statusLabel}\n${warning}\n🏥 ${pharmacy.name}\n📍 Adres: ${pharmacy.address}\n📞 Telefon: ${pharmacy.phone}\n🗺️ Yol Tarifi Al: https://www.google.com/maps/dir/?api=1&destination=${pharmacy.latitude},${pharmacy.longitude}`;
 
     try {
       const blob = await toBlob(cardRef.current, { cacheBust: true, pixelRatio: 2 });
@@ -78,7 +50,7 @@ export default function PharmacyCard({ pharmacy, index, elderMode = false }: Pha
       if (typeof window !== "undefined" && navigator.canShare && navigator.canShare({ files: [file] })) {
         await navigator.share({
           files: [file],
-          title: `${pharmacy.name} Nöbetçi Eczane`,
+          title: `${pharmacy.name} — Eczane bilgisi`,
           text: shareText,
         });
       } else {
@@ -97,7 +69,7 @@ export default function PharmacyCard({ pharmacy, index, elderMode = false }: Pha
       if (typeof window !== "undefined" && navigator.share) {
         try {
           await navigator.share({
-            title: `${pharmacy.name} Nöbetçi Eczane`,
+            title: `${pharmacy.name} — Eczane bilgisi`,
             text: shareText,
           });
         } catch (shareErr) {
@@ -125,12 +97,12 @@ export default function PharmacyCard({ pharmacy, index, elderMode = false }: Pha
       }`}
     >
       {/* Index Tag / Highlight badge */}
-      {index === 0 && !elderMode && (
+      {index === 0 && hasDistance && !elderMode && (
         <span className="absolute top-0 right-0 rounded-bl-2xl bg-emerald-600 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-white">
           En Yakın Eczane
         </span>
       )}
-      {index === 0 && elderMode && (
+      {index === 0 && hasDistance && elderMode && (
         <span className="absolute top-0 right-0 rounded-bl-xl bg-white px-3 py-1 text-xs font-black uppercase tracking-wider text-black">
           EN YAKIN
         </span>
@@ -146,30 +118,30 @@ export default function PharmacyCard({ pharmacy, index, elderMode = false }: Pha
           </h3>
           
           <div className="mt-1.5 flex flex-wrap items-center gap-2">
-            {/* Distance badge */}
-            <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-bold ${
+            {/* A distance exists only with an actual reference location. */}
+            {hasDistance && (<span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-bold ${
               elderMode 
                 ? "bg-white text-black text-sm border border-black" 
                 : "bg-neutral-800 text-emerald-400 text-xs"
             }`}>
               <MapPin className="h-3.5 w-3.5" />
-              {pharmacy.distance !== undefined ? formatDistance(pharmacy.distance) : "Hesaplanıyor"}
-            </span>
+              {formatDistance(pharmacy.distance ?? 0)}
+            </span>)}
 
-            {/* Countdown / Status badge */}
+            {/* Retrieval source does not establish current duty hours. */}
             <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
               elderMode
                 ? "bg-black text-white border border-white text-xs"
-                : isDuty 
-                  ? "bg-emerald-500/10 text-emerald-400"
-                  : "bg-amber-500/10 text-amber-400"
+                : "bg-amber-500/10 text-amber-400"
             }`}>
               <Clock className="h-3 w-3" />
-              {statusText}
+              {statusLabel}
             </span>
           </div>
         </div>
       </div>
+
+      <p className="mt-3 text-xs text-neutral-400">Kaynak: {sourceLabel}</p>
 
       {/* Address */}
       <p className={`leading-relaxed text-neutral-200 ${
@@ -182,11 +154,11 @@ export default function PharmacyCard({ pharmacy, index, elderMode = false }: Pha
 
       {/* Legal disclaimer notice inside card */}
       <p className={`text-[10px] text-amber-500/80 font-bold mt-2.5 flex items-center gap-1`}>
-        ⚠️ Yola çıkmadan önce eczaneyi arayıp nöbet durumunu teyit edin.
+        {warning}
       </p>
 
       {/* WhatsApp Stock Inquiry Help Text */}
-      {!elderMode && (
+      {!elderMode && !isDemo && (
         <p className="mt-3 text-[10px] text-neutral-400 font-semibold flex items-center gap-1 bg-neutral-950/20 p-2 rounded-xl border border-neutral-850">
           💬 WhatsApp ile nöbet ve stok durumunu sorabilirsiniz.
         </p>
@@ -196,10 +168,10 @@ export default function PharmacyCard({ pharmacy, index, elderMode = false }: Pha
       <div className={`mt-2 font-bold flex items-center gap-1 ${
         elderMode ? "text-xs text-neutral-300" : "text-[10px] text-neutral-500"
       }`}>
-        <span className={`rounded-full bg-emerald-500 ${elderMode ? "h-2.5 w-2.5" : "h-1.5 w-1.5 animate-pulse"}`} />
-        Son Güncelleme: {pharmacy.updated_at || "22:40"}
+        Kayıt zamanı: {pharmacy.updated_at || "Bilinmiyor"} · Nöbet teyidi değildir.
       </div>
 
+      {!isDemo && (<>
       {/* Action Buttons Row */}
       <div className={`grid grid-cols-3 gap-2.5 ${elderMode ? "mt-6" : "mt-5"}`}>
         {/* Yol Tarifi */}
@@ -301,9 +273,12 @@ export default function PharmacyCard({ pharmacy, index, elderMode = false }: Pha
         pharmacyName={pharmacy.name}
       />
 
+      </>)}
+
       <ShareCard
         pharmacy={pharmacy}
         cardRef={cardRef}
+        isCached={isCached}
       />
     </div>
   );

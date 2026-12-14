@@ -5,14 +5,12 @@ import { Pharmacy } from "@/types/pharmacy";
 import { IzmirProvider } from "@/lib/providers/izmir-provider";
 import { CollectApiProvider } from "@/lib/providers/collectapi-provider";
 import { SupabaseProvider } from "@/lib/providers/supabase-provider";
-import { MockProvider } from "@/lib/providers/mock-provider";
 import { normalizePharmacy } from "@/lib/pharmacy-normalizer";
 
 const providers = [
   new IzmirProvider(),
   new CollectApiProvider(),
-  new SupabaseProvider(),
-  new MockProvider()
+  new SupabaseProvider()
 ].sort((a, b) => a.priority - b.priority);
 
 const QuerySchema = z.object({
@@ -47,7 +45,7 @@ export async function GET(request: NextRequest) {
         try {
           const results = await provider.fetch(input);
           if (results.length > 0) {
-            pharmacies = results.map(r => normalizePharmacy(r, provider.name as any));
+            pharmacies = results.map(r => normalizePharmacy(r, provider.name as Parameters<typeof normalizePharmacy>[1]));
             break; // Stop at the first provider that successfully returns data
           }
         } catch (err) {
@@ -66,12 +64,12 @@ export async function GET(request: NextRequest) {
       // Sort by distance ascending
       pharmacies.sort((a, b) => (a.distance ?? 0) - (b.distance ?? 0));
     } else {
-      // Default sort (by mock distance or confidence)
-      pharmacies = pharmacies.map((p, index) => ({
-        ...p,
-        // Mock distance for sorting if GPS is denied
-        distance: 0.8 + index * 0.5
-      }));
+      // No reference coordinates means distance is unknown, including in cached rows.
+      pharmacies = pharmacies.map((p) => {
+        const result = { ...p };
+        delete result.distance;
+        return result;
+      });
     }
 
     return NextResponse.json(

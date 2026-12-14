@@ -1,6 +1,7 @@
 import { Pharmacy } from "@/types/pharmacy";
 import { PharmacyProvider, PharmacyProviderInput } from "../pharmacy-provider";
 import { z } from "zod";
+import { providedTimestamp } from "@/lib/pharmacy-normalizer";
 
 const CollectApiPharmacySchema = z.object({
   name: z.string(),
@@ -78,10 +79,11 @@ export class CollectApiProvider implements PharmacyProvider {
           latitude: lat,
           longitude: lng,
           confidence_score: 95,
-          updated_at: new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }),
+          updated_at: providedTimestamp(item.source_updated_at),
           source: this.name,
           source_label: "CollectAPI (Türkiye Geneli)",
-          source_updated_at: new Date().toISOString(),
+          source_updated_at: providedTimestamp(item.source_updated_at),
+          retrieved_at: new Date().toISOString(),
           is_live: true
         };
       });

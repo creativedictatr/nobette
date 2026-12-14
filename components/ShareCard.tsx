@@ -2,14 +2,17 @@
 
 import React from "react";
 import { Pharmacy } from "@/types/pharmacy";
+import { pharmacyDisplay } from "@/lib/pharmacy-display";
 import { ShieldAlert, Phone, MapPin, ExternalLink } from "lucide-react";
 
 interface ShareCardProps {
   pharmacy: Pharmacy;
   cardRef: React.RefObject<HTMLDivElement | null>;
+  isCached?: boolean;
 }
 
-export default function ShareCard({ pharmacy, cardRef }: ShareCardProps) {
+export default function ShareCard({ pharmacy, cardRef, isCached = false }: ShareCardProps) {
+  const { isDemo, hasDistance, statusLabel, sourceLabel, warning } = pharmacyDisplay(pharmacy, isCached);
   // Generate a QR code pointing to the pharmacy's coordinates on Google Maps
   const mapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${pharmacy.latitude},${pharmacy.longitude}`;
   const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(mapsUrl)}&color=10-185-129&bgcolor=17-20-19`;
@@ -36,14 +39,16 @@ export default function ShareCard({ pharmacy, cardRef }: ShareCardProps) {
                 Eczane<span className="text-emerald-400">+</span>
               </h1>
               <p className="text-[7px] text-neutral-500 font-bold uppercase tracking-wider leading-none mt-0.5">
-                Acil Durum Bilgi Kartı
+                Eczane Bilgi Kartı
               </p>
             </div>
           </div>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 px-2.5 py-0.5 text-[9px] font-black text-emerald-400 uppercase tracking-wider">
-            <ShieldAlert className="h-3 w-3" /> Nöbetçi
+            <ShieldAlert className="h-3 w-3" /> {statusLabel}
           </span>
         </div>
+
+        <p className="text-xs text-neutral-300">Kaynak: {sourceLabel}</p>
 
         {/* Pharmacy Details */}
         <div className="space-y-4">
@@ -51,7 +56,7 @@ export default function ShareCard({ pharmacy, cardRef }: ShareCardProps) {
             <h2 className="text-xl font-black text-neutral-100 leading-tight">
               {pharmacy.name}
             </h2>
-            {pharmacy.distance !== undefined && (
+            {hasDistance && pharmacy.distance !== undefined && (
               <p className="text-[10px] text-emerald-400 font-bold mt-1">
                 📍 Yaklaşık Mesafe: {pharmacy.distance >= 1 ? `${pharmacy.distance.toFixed(1)} km` : `${Math.round(pharmacy.distance * 1000)} m`}
               </p>
@@ -81,6 +86,7 @@ export default function ShareCard({ pharmacy, cardRef }: ShareCardProps) {
           </div>
         </div>
 
+        {!isDemo && (<>
         {/* QR Code and Instructions */}
         <div className="border-t border-neutral-800/80 pt-4 flex items-center justify-between gap-4">
           <div className="flex flex-col text-left gap-1">
@@ -103,9 +109,11 @@ export default function ShareCard({ pharmacy, cardRef }: ShareCardProps) {
           </div>
         </div>
 
+        </>)}
+
         {/* Disclaimer footer */}
         <div className="text-[7px] text-neutral-600 text-center font-bold uppercase tracking-wider">
-          ⚠️ YOLA ÇIKMADAN ÖNCE ECZANEYİ ARAYIP NÖBET DURUMUNU TEYİT EDİN.
+          {warning}
         </div>
 
       </div>

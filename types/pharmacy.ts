@@ -9,12 +9,13 @@ export interface Pharmacy {
   longitude: number;
   distance?: number; // Calculated distance in km
   confidence_score?: number; // Accuracy level out of 100
-  updated_at?: string; // Last updated timestamp
+  updated_at?: string; // Legacy display value supplied by a source row; unknown when absent.
   surplus_items?: { id: string; name: string; discount_badge?: string; price?: string }[];
   // Provider Metadata
   source?: string;
   source_label?: string;
-  source_updated_at?: string;
+  source_updated_at?: string; // Explicit upstream source date only; never the fetch clock.
+  retrieved_at?: string; // Provider response receipt time; not proof of source freshness or duty.
   is_live?: boolean;
   warning_message?: string;
 }

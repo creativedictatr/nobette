@@ -1,5 +1,11 @@
 import { Pharmacy } from "@/types/pharmacy";
 
+// Preserve a supplied date without substituting the normalization/fetch clock.
+export function providedTimestamp(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim() !== "" && Number.isFinite(Date.parse(value))
+    ? value : undefined;
+}
+
 export function capitalizeTurkish(str: string): string {
   if (!str) return "";
   return str.split(" ").map(word => {
@@ -20,8 +26,21 @@ export function formatTurkishPhone(phone: string): string {
   return phone;
 }
 
+type RawPharmacy = Omit<Partial<Pharmacy>, "latitude" | "longitude"> & {
+  latitude?: number | string;
+  longitude?: number | string;
+  Adi?: string;
+  il?: string;
+  Ilce?: string;
+  ilce?: string;
+  Telefon?: string;
+  Enlem?: number | string;
+  Boylam?: number | string;
+  Adres?: string;
+};
+
 export function normalizePharmacy(
-  raw: any,
+  raw: RawPharmacy,
   source: "izmir_open_data" | "collectapi" | "supabase" | "mock"
 ): Pharmacy {
   // Normalize name
@@ -97,10 +116,11 @@ export function normalizePharmacy(
     longitude,
     distance: raw.distance,
     confidence_score: raw.confidence_score || confidenceScore,
-    updated_at: raw.updated_at || new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }),
+    updated_at: raw.updated_at,
     source,
     source_label: raw.source_label || sourceLabel,
-    source_updated_at: raw.source_updated_at || new Date().toISOString(),
+    source_updated_at: providedTimestamp(raw.source_updated_at),
+    retrieved_at: providedTimestamp(raw.retrieved_at),
     is_live: raw.is_live !== undefined ? raw.is_live : isLive,
     warning_message: raw.warning_message || warningMessage,
   };
