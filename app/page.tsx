@@ -246,7 +246,7 @@ export default function Home() {
             >
               <span className="flex items-center gap-2">
                 <Compass className="h-4 w-4 text-emerald-400" />
-                Haritada Gör (En Yakın 3 Eczane)
+                Haritada Gör
               </span>
               <span className="text-[10px] text-neutral-500 font-bold bg-neutral-950 px-2.5 py-1 rounded-lg border border-neutral-800">
                 {showMap ? "Gizle" : "Göster"}
@@ -278,7 +278,7 @@ export default function Home() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: index * 0.1, duration: 0.3 }}
             >
-              <PharmacyCard pharmacy={pharmacy} index={index} elderMode={elderMode} />
+              <PharmacyCard pharmacy={pharmacy} index={index} elderMode={elderMode} isCached={isOfflineData} />
             </motion.div>
           ))}
           
@@ -295,10 +295,10 @@ export default function Home() {
           {!loading && pharmacies.length === 0 && !error && (
             <div className="flex flex-col items-center justify-center py-20 text-center">
               <p className="text-sm font-semibold text-neutral-400">
-                Hiç nöbetçi eczane bulunamadı.
+                Güncel eczane kaydı doğrulanamadı.
               </p>
               <p className="mt-1 text-xs text-neutral-500 max-w-xs">
-                Lütfen konum izni verdiğinizden emin olun veya üstteki menüden başka bir il/ilçe arayın.
+                Başka bir il/ilçe arayabilir veya resmi nöbet listesini kontrol edebilirsiniz.
               </p>
             </div>
           )}
@@ -354,7 +354,7 @@ export default function Home() {
             Nöbetçi+ © 2026
           </p>
           <p className="mt-1 text-[9px] text-neutral-500">
-            Resmi kaynaklardan anlık olarak derlenmektedir. Reklam barındırmaz.
+            Kaynak ve kayıt durumu her kartta gösterilir. Yola çıkmadan önce nöbet durumunu teyit edin.
           </p>
           <button
             onClick={() => setIsKvkkOpen(true)}

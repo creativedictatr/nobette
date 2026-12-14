@@ -1,23 +1,21 @@
 import { Metadata } from "next";
-import { fromSlug, toSlug } from "@/lib/slugs";
-import citiesData from "@/data/tr-cities-districts.json";
+import { fromSlug, findCityBySlug, findDistrictBySlug } from "@/lib/slugs";
 import Link from "next/link";
-import { ChevronLeft, Phone, MapPin, Navigation } from "lucide-react";
+import { ChevronLeft, Phone, Navigation } from "lucide-react";
 import { notFound } from "next/navigation";
 import { IzmirProvider } from "@/lib/providers/izmir-provider";
 import { CollectApiProvider } from "@/lib/providers/collectapi-provider";
 import { SupabaseProvider } from "@/lib/providers/supabase-provider";
-import { MockProvider } from "@/lib/providers/mock-provider";
 import { normalizePharmacy } from "@/lib/pharmacy-normalizer";
 import { Pharmacy } from "@/types/pharmacy";
+import { pharmacyDisplay } from "@/lib/pharmacy-display";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://nobetci-plus.vercel.app";
 
 const providers = [
   new IzmirProvider(),
   new CollectApiProvider(),
-  new SupabaseProvider(),
-  new MockProvider()
+  new SupabaseProvider()
 ].sort((a, b) => a.priority - b.priority);
 
 async function getPharmacies(city: string, district: string): Promise<Pharmacy[]> {
@@ -27,7 +25,7 @@ async function getPharmacies(city: string, district: string): Promise<Pharmacy[]
       try {
         const results = await provider.fetch(input);
         if (results.length > 0) {
-          return results.map(r => normalizePharmacy(r, provider.name as any));
+          return results.map(r => normalizePharmacy(r, provider.name as Parameters<typeof normalizePharmacy>[1]));
         }
       } catch (err) {
         console.error(`SSR Provider ${provider.name} failed:`, err);
@@ -43,11 +41,11 @@ interface Props {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { city, district } = await params;
-  const cityName = fromSlug(city);
-  const districtName = fromSlug(district);
+  const cityName = findCityBySlug(city)?.city || fromSlug(city);
+  const districtName = findDistrictBySlug(cityName, district) || fromSlug(district);
   return {
     title: `${districtName} Nöbetçi Eczaneleri | Eczane+`,
-    description: `${cityName} ili ${districtName} ilçesindeki tüm nöbetçi eczaneler. En güncel ${districtName} nöbetçi eczane telefon, adres ve harita bilgisi.`,
+    description: `${cityName} ili ${districtName} ilçesi için eczane adres ve telefon kayıtları. Kaynak ve kayıt durumunu kontrol edin; nöbeti teyit edin.`,
     alternates: {
       canonical: `${SITE_URL}/${city}/${district}/nobetci-eczane`,
     },
@@ -62,18 +60,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function DistrictPharmaciesPage({ params }: Props) {
   const { city, district } = await params;
-  const cityName = fromSlug(city);
-  const districtName = fromSlug(district);
-
-  // Validate city & district
-  const cityData = citiesData.find(c => c.city.toLowerCase() === cityName.toLowerCase());
-  if (!cityData) {
+  // Resolve ASCII URL slugs through the canonical Turkish location dictionary.
+  const cityData = findCityBySlug(city);
+  const districtName = cityData && findDistrictBySlug(cityData.city, district);
+  if (!cityData || !districtName) {
     notFound();
   }
-  const hasDistrict = cityData.districts.some(d => toSlug(d) === toSlug(districtName));
-  if (!hasDistrict) {
-    notFound();
-  }
+  const cityName = cityData.city;
 
   const pharmacies = await getPharmacies(cityName, districtName);
 
@@ -86,7 +79,7 @@ export default async function DistrictPharmaciesPage({ params }: Props) {
         "name": `${districtName} nöbetçi eczaneleri nerede?`,
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": `${districtName} ilçesinde şu an nöbetçi olan eczanelerin tam listesi, telefon numaraları ve adres bilgileri sayfamızda listelenmektedir.`
+          "text": `${districtName} ilçesi için bulunan eczane kayıtları kaynak bilgisiyle gösterilir. Güncel nöbet durumu resmi kaynaktan veya eczaneden teyit edilmelidir.`
         }
       }
     ]
@@ -107,7 +100,7 @@ export default async function DistrictPharmaciesPage({ params }: Props) {
         
         <h1 className="text-2xl font-black text-emerald-400 mb-2">{districtName} Nöbetçi Eczane</h1>
         <p className="text-xs text-neutral-400 mb-6 leading-relaxed">
-          {cityName} ilinin {districtName} ilçesinde nöbetçi olan eczanelerin güncel adres ve telefon listesi aşağıdadır. Lütfen yola çıkmadan önce eczaneyi arayarak nöbet durumunu teyit edin.
+          {cityName} ilinin {districtName} ilçesi için bulunan eczane kayıtları aşağıdadır. Kayıt bulunması güncel nöbeti doğrulamaz; yola çıkmadan önce resmi kaynaktan veya eczaneden teyit edin.
         </p>
 
         {/* Action CTA Link */}
@@ -125,34 +118,32 @@ export default async function DistrictPharmaciesPage({ params }: Props) {
           
           {pharmacies.length === 0 ? (
             <div className="rounded-2xl border border-neutral-800 bg-neutral-900/40 p-6 text-center">
-              <p className="text-xs text-neutral-400 font-semibold">Bu ilçe için şu an aktif nöbetçi eczane kaydı bulunamadı.</p>
+              <p className="text-xs text-neutral-400 font-semibold">Bu ilçe için güncel eczane kaydı doğrulanamadı.</p>
             </div>
           ) : (
-            pharmacies.map((pharmacy) => (
+            pharmacies.map((pharmacy) => {
+              const { isDemo, sourceLabel, statusLabel, warning } = pharmacyDisplay(pharmacy);
+              return (
               <div
                 key={pharmacy.id}
                 className="rounded-3xl border border-neutral-800 bg-neutral-900/90 p-5 hover:border-neutral-700 transition-all"
               >
                 <h3 className="font-black text-neutral-100 text-lg leading-tight">{pharmacy.name}</h3>
                 
-                {pharmacy.warning_message && (
-                  <p className="text-[10px] text-amber-500/80 font-bold mt-2 flex items-center gap-1 bg-amber-500/5 p-2 rounded-lg border border-amber-500/10">
-                    ⚠️ {pharmacy.warning_message}
-                  </p>
-                )}
+                <p className="mt-2 text-xs font-bold text-amber-400">{statusLabel}</p>
+                <p className="text-[10px] text-amber-500/80 font-bold mt-2 bg-amber-500/5 p-2 rounded-lg border border-amber-500/10">
+                  {warning}
+                </p>
 
                 <p className="mt-3 text-xs text-neutral-400 font-medium leading-relaxed">
                   {pharmacy.address}
                 </p>
 
-                {pharmacy.source_label && (
-                  <div className="mt-2 text-[9px] text-neutral-500 font-bold flex items-center gap-1">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                    Kaynak: {pharmacy.source_label}
-                  </div>
-                )}
+                <div className="mt-2 text-[9px] text-neutral-400 font-bold">
+                  Kaynak: {sourceLabel}
+                </div>
 
-                <div className="grid grid-cols-2 gap-2 mt-4">
+                {!isDemo && (<div className="grid grid-cols-2 gap-2 mt-4">
                   <a
                     href={`tel:${pharmacy.phone.replace(/\s+/g, "")}`}
                     className="flex items-center justify-center gap-1.5 rounded-xl bg-neutral-850 hover:bg-neutral-800 border border-neutral-800 py-3 text-xs font-bold text-neutral-200 transition-all"
@@ -167,9 +158,10 @@ export default async function DistrictPharmaciesPage({ params }: Props) {
                   >
                     <Navigation className="h-4 w-4" /> Yol Tarifi
                   </a>
-                </div>
+                </div>)}
               </div>
-            ))
+            );
+            })
           )}
         </div>
       </main>

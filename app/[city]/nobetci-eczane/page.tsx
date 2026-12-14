@@ -1,6 +1,5 @@
 import { Metadata } from "next";
-import { fromSlug, toSlug } from "@/lib/slugs";
-import citiesData from "@/data/tr-cities-districts.json";
+import { fromSlug, toSlug, findCityBySlug } from "@/lib/slugs";
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import { notFound } from "next/navigation";
@@ -13,7 +12,7 @@ interface Props {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { city } = await params;
-  const cityName = fromSlug(city);
+  const cityName = findCityBySlug(city)?.city || fromSlug(city);
   return {
     title: `${cityName} Nöbetçi Eczaneleri | Eczane+`,
     description: `${cityName} ilindeki tüm nöbetçi eczaneler. En yakın ${cityName} nöbetçi eczane adres, telefon ve harita bilgileri.`,
@@ -31,12 +30,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function CityPharmaciesPage({ params }: Props) {
   const { city } = await params;
-  const cityName = fromSlug(city);
-  const cityData = citiesData.find(c => c.city.toLowerCase() === cityName.toLowerCase());
-
+  const cityData = findCityBySlug(city);
   if (!cityData) {
     notFound();
   }
+  const cityName = cityData.city;
 
   const faqSchema = {
     "@context": "https://schema.org",

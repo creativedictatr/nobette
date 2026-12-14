@@ -1,6 +1,7 @@
 import { Pharmacy } from "@/types/pharmacy";
 import { PharmacyProvider, PharmacyProviderInput } from "../pharmacy-provider";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
+import { providedTimestamp } from "@/lib/pharmacy-normalizer";
 
 export class SupabaseProvider implements PharmacyProvider {
   name = "supabase";
@@ -42,12 +43,11 @@ export class SupabaseProvider implements PharmacyProvider {
           latitude: item.latitude as number,
           longitude: item.longitude as number,
           confidence_score: (item.confidence_score as number) ?? 80,
-          updated_at: item.source_updated_at 
-            ? new Date(item.source_updated_at as string).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) 
-            : "22:00",
+          updated_at: typeof item.updated_at === "string" ? item.updated_at : providedTimestamp(item.source_updated_at),
           source: this.name,
           source_label: "Eczane+ Veritabanı",
-          source_updated_at: (item.source_updated_at as string) || new Date().toISOString(),
+          source_updated_at: providedTimestamp(item.source_updated_at),
+          retrieved_at: new Date().toISOString(),
           is_live: false,
           warning_message: "Bu veriler geçmiş nöbetçi listelerine dayalı olabilir. Lütfen teyit ediniz."
         }));
