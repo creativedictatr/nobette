@@ -11,7 +11,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@serwist/next": "^9.5.11",
+    "@serwist/next": "^9.6.0",
     "@supabase/supabase-js": "^2.108.1",
     "dexie": "^4.4.3",
     "dexie-react-hooks": "^4.4.0",
